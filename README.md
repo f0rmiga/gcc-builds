@@ -61,3 +61,21 @@ instead of GNU ld, pass `-fuse-ld=lld` to the compiler:
 ```shell
 gcc -fuse-ld=lld -o hello hello.c
 ```
+
+## Fuzzing
+
+Each toolchain ships [AFL++](https://aflplus.plus/), built from source as part of the same
+pipeline. Its GCC plugins only load into the GCC they were built for.
+
+- `bin/afl-cc` (also `afl-gcc-fast` and `afl-g++-fast`) and the plugins in `lib/afl` run on the
+  host.
+- The runtime and `libAFLDriver.a` in `lib/afl`, and `afl-fuzz` with its tools in
+  `sysroot/usr/bin`, are built for the target.
+
+```shell
+AFL_CC=x86_64-linux-gcc afl-gcc-fast -o target target.c
+sysroot/usr/bin/afl-fuzz -i seeds -o findings -- ./target
+```
+
+AFL++ is licensed under the AGPL-3.0 since version 5.00c. Its license texts are in
+`share/doc/afl`.
