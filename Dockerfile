@@ -138,6 +138,11 @@ ARG ZSTD_VERSION=1.5.6
 WORKDIR /downloads/zstd
 RUN curl --fail-early --location https://github.com/facebook/zstd/releases/download/v${ZSTD_VERSION}/zstd-${ZSTD_VERSION}.tar.gz \
         | tar --gzip --extract --strip-components=1 --file -
+FROM base_image AS aflplusplus_download
+ARG AFLPLUSPLUS_VERSION=5.03c
+WORKDIR /downloads/aflplusplus
+RUN curl --fail-early --location https://github.com/AFLplusplus/AFLplusplus/archive/refs/tags/v${AFLPLUSPLUS_VERSION}.tar.gz \
+        | tar --gzip --extract --strip-components=1 --file -
 FROM base_image AS patchelf_download
 WORKDIR /downloads/patchelf
 # patchelf runs on the build machine (not on HOST_ARCH), and it can edit ELF files of any
@@ -394,6 +399,16 @@ RUN case "${ARCH}" in \
 RUN ninja lld
 RUN ninja install-lld
 
+FROM build_image AS aflplusplus
+# gcc_x86_64 builds the target side. The plugins build against the headers of the final gcc.
+COPY --from=gcc_x86_64 /var/install/gcc /opt/gcc/same_version_cross
+COPY --from=binutils_x86_64 /var/install/binutils /opt/gcc/same_version_cross
+COPY --from=gcc /var/install/gcc/lib/gcc /var/install/gcc/lib/gcc
+COPY --from=gcc /build/gcc/build/gmp/gmp.h /var/install/gmp/include/gmp.h
+COPY --from=aflplusplus_download /downloads/aflplusplus /build/aflplusplus
+WORKDIR /build/aflplusplus
+RUN --mount=source=build_aflplusplus.sh,target=/usr/bin/build_aflplusplus.sh build_aflplusplus.sh
+
 ####################################################################################################
 # Extra libs
 ####################################################################################################
@@ -530,11 +545,13 @@ FROM build_image AS toolchain
 COPY --from=gcc /var/install/gcc /var/install/gcc
 COPY --from=binutils /var/install/binutils /var/install/binutils
 COPY --from=lld /var/install/lld /var/install/lld
+COPY --from=aflplusplus /var/install/aflplusplus /var/install/aflplusplus
 COPY --from=libX11 /var/install/libX11 /var/install/libX11
 RUN mkdir --parents /var/builds/toolchain \
         && rsync --archive /var/install/gcc/ /var/builds/toolchain/ \
         && rsync --archive /var/install/binutils/* /var/builds/toolchain/ \
         && rsync --archive /var/install/lld/* /var/builds/toolchain/ \
+        && rsync --archive /var/install/aflplusplus/* /var/builds/toolchain/ \
         && rsync --archive /var/install/libX11/* /var/builds/toolchain/sysroot/
 RUN --mount=source=dedup,target=/usr/bin/dedup dedup /var/builds/toolchain
 
