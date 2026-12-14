@@ -290,6 +290,10 @@ COPY --from=glibc /var/install/glibc /var/install/gcc/sysroot
 # under /opt/gcc/same_version_cross by configure.sh, and the host-side compilers are
 # unaffected: configure.sh exports those as absolute paths too.
 ENV PATH="/opt/gcc/same_version_cross/bin:${PATH}"
+# GCC 13 and older skip the -rdynamic check when build != host != target, so plugins do not load.
+RUN sed --in-place \
+        '/export_sym_check="$gcc_cv_objdump -T"/,/fi/ s|export_sym_check=$|export_sym_check="$ac_cv_prog_OBJDUMP -T"|' \
+        ../gcc/configure
 RUN --mount=source=configure.sh,target=/usr/bin/configure.sh \
     IS_GCC_BUILD=1 configure.sh \
         --disable-bootstrap \
