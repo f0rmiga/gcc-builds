@@ -266,6 +266,7 @@ RUN --mount=source=configure.sh,target=/usr/bin/configure.sh IS_GCC_BUILD=1 conf
         --enable-static \
         --with-static-standard-libraries \
         --enable-threads \
+        --disable-gprofng \
         --prefix=/var/install/binutils \
         --with-build-sysroot=/var/install/gcc/sysroot \
         --with-lib-path=/var/install/glibc/usr/lib \
@@ -557,6 +558,9 @@ RUN mkdir --parents /var/builds/toolchain \
         && rsync --archive /var/install/lld/* /var/builds/toolchain/ \
         && rsync --archive /var/install/aflplusplus/* /var/builds/toolchain/ \
         && rsync --archive /var/install/libX11/* /var/builds/toolchain/sysroot/
+
+# A build reads none of the manuals and translations.
+RUN rm --recursive --force /var/builds/toolchain/{,sysroot/usr/}share/{info,locale,man}
 RUN --mount=source=dedup,target=/usr/bin/dedup dedup /var/builds/toolchain
 
 # We patch the shared libraries to set the rpath to $ORIGIN, so that during runtime the
